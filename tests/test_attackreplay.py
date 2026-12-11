@@ -5,7 +5,7 @@ from __future__ import annotations
 import json, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
-from apps.api.app.cli import build_triage_report, summarize_replay
+from apps.api.app.cli import build_triage_report, md_escape, summarize_replay
 from apps.api.app.services.attack_path_mapper import map_attack_paths
 from apps.api.app.services.log_ingestor import ingest_files
 from apps.api.app.services.timeline_builder import build_timeline
@@ -48,6 +48,9 @@ class AttackReplayTests(unittest.TestCase):
         self.assertEqual(5, summary['events'])
         self.assertIn('Credential Access', summary['tactic_counts'])
         self.assertIn('AttackReplay Studio Triage', triage)
+
+    def test_escapes_untrusted_log_text_in_markdown(self) -> None:
+        self.assertEqual(r'/\<img src=x\>\[a\]\(http://e\)', md_escape('/<img src=x>[a](http://e)'))
 
 if __name__ == '__main__':
     unittest.main()
