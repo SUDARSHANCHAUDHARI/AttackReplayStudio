@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import argparse, json
+import argparse, json, re
 from pathlib import Path
 
 from apps.api.app.services.ai_incident_summary import summarize_incident
@@ -10,6 +10,10 @@ from apps.api.app.services.attack_path_mapper import map_attack_paths
 from apps.api.app.services.geoip_lookup import enrich_ips
 from apps.api.app.services.log_ingestor import ingest_files
 from apps.api.app.services.timeline_builder import build_timeline
+
+def md_escape(text: str) -> str:
+    """Escape attacker-controlled log text (paths, usernames) so it renders literally in Markdown."""
+    return re.sub(r'([\\`*_\[\]()<>&|~!#])', r'\\\1', str(text))
 
 def summarize_replay(timeline: list[dict], paths: list[dict]) -> dict:
     severity_counts: dict[str, int] = {}
@@ -47,7 +51,7 @@ def build_report(summary: str, timeline: list[dict], paths: list[dict], geo: dic
         lines.append(f"- `{path['ip']}` {path['risk_level']} risk ({path['risk_score']}/100): {' -> '.join(path['stages'])}")
     lines.extend(['', '## Timeline', ''])
     for item in timeline:
-        lines.append(f"- {item['step']}. `{item['severity']}` {item['timestamp']} {item['ip']} {item['label']} ({item['tactic']})")
+        lines.append(f"- {item['step']}. `{item['severity']}` {item['timestamp']} {item['ip']} {md_escape(item['label'])} ({item['tactic']})")
     lines.extend(['', '## Attack Paths', ''])
     for path in paths:
         lines.append(f"- `{path['ip']}` {path['event_count']} event(s), {path['risk_level']} risk: {' -> '.join(path['stages'])}")
@@ -64,13 +68,13 @@ def build_triage_report(timeline: list[dict], paths: list[dict]) -> str:
         if path['risk_level'] in {'high', 'medium'}:
             lines.append(f"- [ ] Review `{path['ip']}` path: {' -> '.join(path['stages'])}")
             if path['suspicious_paths']:
-                lines.append(f"  - Suspicious paths: {', '.join(path['suspicious_paths'])}")
+                lines.append(f"  - Suspicious paths: {', '.join(md_escape(p) for p in path['suspicious_paths'])}")
     lines.extend(['', '## High Severity Events', ''])
     high = [item for item in timeline if item['severity'] == 'high']
     if not high:
         lines.append('No high severity events were detected.')
     for item in high:
-        lines.append(f"- `{item['timestamp']}` `{item['ip']}` {item['label']}")
+        lines.append(f"- `{item['timestamp']}` `{item['ip']}` {md_escape(item['label'])}")
     return '\n'.join(lines).rstrip() + '\n'
 
 def main() -> None:
