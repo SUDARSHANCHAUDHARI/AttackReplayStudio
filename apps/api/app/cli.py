@@ -82,6 +82,9 @@ def main() -> None:
     parser.add_argument('logs', nargs='+', type=Path)
     parser.add_argument('--out-dir', type=Path, default=Path('data/reports'))
     args = parser.parse_args()
+    for path in args.logs:
+        if path.is_dir() or not path.exists():
+            parser.error(f'input file not found: {path}')
     events = ingest_files(args.logs)
     timeline = build_timeline(events)
     paths = map_attack_paths(events)
